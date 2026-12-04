@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Try the Look — Runway
 
 Exported from https://veyrawear.framer.website/ on December 1, 2026 with **Framer Extractor**. 1 page.
@@ -67,3 +68,7 @@ No build step. **Custom domain:** add it in your host's settings, then point you
 🤖 AI tools: see "Using Claude Code, Codex, Cursor" above. CLAUDE.md / AGENTS.md explain how this export works and what's safe to change.
 
 *Only export sites you own or have permission to export.*
+=======
+# nike
+A full-stack web design studio website with animations and order processing.
+>>>>>>> 8b2e2652639946cc412a867d12856c1040321de4
