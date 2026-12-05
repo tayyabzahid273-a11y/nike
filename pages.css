@@ -84,3 +84,10 @@ button{font:inherit;color:inherit}
 .btn:hover::before{transform:translateX(260%) skewX(-18deg)}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv,.split span{opacity:1;transform:none;filter:none}.card .media::before{display:none}}
+
+/* lookbook carousel fixes */
+.lb-track{scroll-padding-inline:56px}
+.lb-count{white-space:nowrap}
+.lb-bar{flex-wrap:wrap}
+.btn{white-space:nowrap}
+@media(max-width:749px){.lb-track{scroll-padding-inline:20px}.lb-bar{gap:12px}.arrow{width:44px;height:44px}}
