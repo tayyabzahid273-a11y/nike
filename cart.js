@@ -503,10 +503,9 @@
     btn.setAttribute("disabled", "");
     btn.textContent = "Saving order\u2026";
 
-    /* reserve the WhatsApp window synchronously so popup blockers allow it,
-       then navigate it once the save result is known. */
-    var win = null;
-    try { win = window.open("about:blank", "_blank", "noopener,noreferrer"); } catch (err) { win = null; }
+    /* open a blank tab FIRST so popup blockers allow navigation later */
+    var waTab = null;
+    try { waTab = window.open("", "_blank"); } catch (err) { waTab = null; }
 
     var body = {
       name: data.name,
@@ -523,18 +522,22 @@
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, ORDER_SAVE_TIMEOUT_MS);
 
+    function navigateWhatsApp(orderId) {
+      var url = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(buildMessage(data, orderId || null));
+      if (waTab) {
+        try { waTab.location.href = url; waTab.focus(); } catch (err) { waTab = null; }
+      }
+      if (!waTab) {
+        try { window.open(url, "_blank"); } catch (err2) { location.href = url; }
+      }
+    }
+
     function finish(saved, orderId) {
       clearTimeout(timer);
       btn.removeAttribute("disabled");
       btn.textContent = "Order Now";
 
-      var url = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(buildMessage(data, saved ? orderId : null));
-      if (win) {
-        try { win.location = url; } catch (err) { win = null; }
-      }
-      if (!win) {
-        try { window.open(url, "_blank"); } catch (err2) { location.href = url; }
-      }
+      navigateWhatsApp(saved ? orderId : null);
 
       if (saved) {
         items = []; save(); render();
