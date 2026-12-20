@@ -11,6 +11,8 @@
 
   var STORAGE_KEY = "tayyabs-cart-v1";
   var WHATSAPP_NUMBER = "923143422692";
+  var ORDERS_API = "https://tayyabs-store-orders.tayyabzahid273.workers.dev/api/orders";
+  var ORDER_SAVE_TIMEOUT_MS = 8000;
 
   /* Prices come from here (never from the page), so they cannot drift. */
   var CATALOG = [
@@ -242,6 +244,7 @@
     els.toast = root.querySelector("#tw-toast");
     els.toastText = root.querySelector("#tw-toast-text");
     els.toastView = root.querySelector("#tw-toast-view");
+    els.order = root.querySelector("#tw-order");
 
     els.fab.addEventListener("click", function () { openDrawer(); });
     els.close.addEventListener("click", function () { closeDrawer(); });
@@ -270,6 +273,11 @@
     els.fab.classList.toggle("tw-has", qty > 0);
     els.fab.setAttribute("aria-label", qty === 0 ? "Open cart" : "Open cart, " + qty + (qty === 1 ? " item" : " items"));
     els.titleCount.textContent = qty === 0 ? "" : "(" + qty + ")";
+
+    /* sync the header "Open styling bag" badge with the real cart count */
+    document.querySelectorAll("[data-cart-count]").forEach(function (badge) {
+      badge.textContent = String(qty);
+    });
 
     els.list.textContent = "";
     items.forEach(function (item) {
@@ -452,8 +460,8 @@
     return errors;
   }
 
-  function buildMessage(data) {
-    var lines = ["Hello Tayyab's Store! I would like to place an order.", ""];
+  function buildMessage(data, orderId) {
+    var lines = orderId ? ["Order " + orderId, ""] : ["Hello Tayyab's Store! I would like to place an order.", ""];
     items.forEach(function (item, i) {
       lines.push((i + 1) + ". " + item.name);
       lines.push("   Size: " + item.size + " | Qty: " + item.qty + " | Line total: " + money(item.price * item.qty));
@@ -491,13 +499,68 @@
       return;
     }
 
-    var url = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(buildMessage(data));
+    var btn = els.order;
+    btn.setAttribute("disabled", "");
+    btn.textContent = "Saving order\u2026";
+
+    /* reserve the WhatsApp window synchronously so popup blockers allow it,
+       then navigate it once the save result is known. */
     var win = null;
-    try { win = window.open(url, "_blank", "noopener,noreferrer"); } catch (err) { win = null; }
-    if (!win) {
-      try { window.open(url, "_blank"); } catch (err2) { location.href = url; }
+    try { win = window.open("about:blank", "_blank", "noopener,noreferrer"); } catch (err) { win = null; }
+
+    var body = {
+      name: data.name,
+      phone: data.phone,
+      city: data.city,
+      address: data.address,
+      notes: data.notes,
+      items: items.map(function (it) {
+        return { name: it.name, size: it.size, qty: it.qty, price: it.price };
+      }),
+      total: subtotal()
+    };
+
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, ORDER_SAVE_TIMEOUT_MS);
+
+    function finish(saved, orderId) {
+      clearTimeout(timer);
+      btn.removeAttribute("disabled");
+      btn.textContent = "Order Now";
+
+      var url = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(buildMessage(data, saved ? orderId : null));
+      if (win) {
+        try { win.location = url; } catch (err) { win = null; }
+      }
+      if (!win) {
+        try { window.open(url, "_blank"); } catch (err2) { location.href = url; }
+      }
+
+      if (saved) {
+        items = []; save(); render();
+        toast("Order saved");
+      } else {
+        toast("Could not save to server \u2014 opening WhatsApp.");
+      }
     }
-    toast("Opening WhatsApp with your order\u2026");
+
+    fetch(ORDERS_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal
+    })
+    .then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    })
+    .then(function (res) {
+      var orderId = res && res.order && res.order.id ? res.order.id : null;
+      finish(!!orderId, orderId);
+    })
+    .catch(function (err) {
+      finish(false, null);
+    });
   }
 
   /* ------------------------------------------------------- product card UI */
@@ -602,6 +665,19 @@
     document.addEventListener("keydown", onKeydown);
     /* Framer can settle late; pick up any card added after us (no-op if none). */
     window.addEventListener("load", enhanceCards);
+
+    /* Header "Open styling bag" button: open the same cart drawer and keep its
+       badge in sync with the real cart count (render() updates [data-cart-count]). */
+    var headerBag = document.getElementById("open-bag");
+    if (headerBag) {
+      headerBag.onclick = function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var dialog = document.getElementById("bag-dialog");
+        if (dialog && typeof dialog.close === "function") dialog.close();
+        openDrawer();
+      };
+    }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

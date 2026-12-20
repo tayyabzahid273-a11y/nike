@@ -1,1 +1,6 @@
 node_modules/
+
+# Temp phase-2 test/probe scripts (keep cart.js and cart.css only)
+_p2*
+_phase1_scan*.py
+phase2-*.mjs
